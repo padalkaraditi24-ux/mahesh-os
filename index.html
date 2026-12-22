@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MaheshOS — Colorful Gamified Day Planner & Sync</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(236, 72, 153, 0.22), transparent 34%),
+        radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.20), transparent 36%),
+        radial-gradient(circle at 75% 82%, rgba(16, 185, 129, 0.16), transparent 38%),
+        radial-gradient(circle at 20% 78%, rgba(139, 92, 246, 0.20), transparent 36%),
+        linear-gradient(160deg, #0E1025 0%, #14122D 45%, #0D172A 100%);
+      color: #F8FAFC;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(28, 29, 58, 0.86), rgba(18, 25, 48, 0.86));
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 10px 30px rgba(7, 9, 24, 0.35);
+    }
+    .header-card {
+      background: linear-gradient(135deg, rgba(49, 46, 129, 0.65) 0%, rgba(30, 27, 75, 0.85) 50%, rgba(17, 94, 89, 0.55) 100%);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(165, 180, 252, 0.30);
+      box-shadow: 0 12px 36px rgba(7, 9, 24, 0.42);
+    }
+    .glow-emerald { box-shadow: 0 0 22px rgba(16, 185, 129, 0.22); }
+    .glow-amber { box-shadow: 0 0 22px rgba(245, 158, 11, 0.24); }
+    .glow-pink { box-shadow: 0 0 22px rgba(244, 114, 182, 0.22); }
+    .nav-active {
+      background: linear-gradient(135deg, #6366F1 0%, #EC4899 55%, #F59E0B 100%);
+      border-color: rgba(255, 255, 255, 0.32);
+      color: #FFFFFF;
+      box-shadow: 0 6px 18px rgba(236, 72, 153, 0.28);
+    }
+    .toast-enter { animation: slideUp 0.25s ease-out forwards; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .water-drop {
+      transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .water-drop:hover { transform: translateY(-2px) scale(1.05); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0E1025; }
+    ::-webkit-scrollbar-thumb { background: #4F46E5; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-pink-500/30 selection:text-pink-100">
+  <div id="app" class="max-w-6xl mx-auto px-3 sm:px-6 pb-24 sm:pb-12 pt-4">
+    <!-- Top Header -->
+    <header class="header-card rounded-2xl p-4 sm:p-5 mb-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- Identity & Date -->
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-fuchsia-500 via-orange-400 to-emerald-400 flex items-center justify-center shrink-0 shadow-lg shadow-fuchsia-500/30">
+            <span class="text-xl font-extrabold text-white tracking-tight">M</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MaheshOS</h1>
+              <span id="level-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-300/40">LVL 1 • Rookie</span>
+              <span id="demo-badge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-200 border border-amber-300/40">Demo Week</span>
+            </div>
+            <p id="header-date" class="text-xs sm:text-sm text-indigo-100/80 mt-0.5">Colorful Daily Hub • Sleep, Meals & Flow</p>
+          </div>
+        </div>
+
+        <!-- Live Gamification Stats + Sync -->
+        <div class="flex items-center flex-wrap gap-2 sm:gap-2.5">
+          <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/55 border border-amber-400/40 glow-amber">
+            <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-amber-200/80 leading-none">Streak</div>
+              <div id="stat-streak" class="text-sm font-bold text-amber-300 leading-tight mt-0.5">0 days</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/55 border border-emerald-400/40 glow-emerald">
+            <i data-lucide="coins" class="w-4 h-4 text-emerald-400"></i>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-emerald-200/80 leading-none">Coins</div>
+              <div id="stat-coins" class="text-sm font-bold text-emerald-300 leading-tight mt-0.5">0</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950/55 border border-sky-400/40">
+            <i data-lucide="shield" class="w-4 h-4 text-sky-300"></i>
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-sky-200/80 leading-none">Freezes</div>
+              <div id="stat-freezes" class="text-sm font-bold text-sky-200 leading-tight mt-0.5">1</div>
+            </div>
+          </div>
+          <button id="open-sync-btn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-950/60 hover:bg-slate-900/90 text-sky-200 border border-sky-400/40 transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="cloud" class="w-3.5 h-3.5 text-sky-300"></i>
+            <span id="sync-status-label">Local Only</span>
+          </button>
+          <button id="toggle-demo-btn" class="px-3 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-amber-500/25 to-pink-500/25 hover:from-amber-500/35 hover:to-pink-500/35 text-amber-100 border border-amber-300/40 transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span id="toggle-demo-label">Preview Demo</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Role Switcher + XP Progress Bar -->
+      <div class="mt-4 pt-3.5 border-t border-indigo-300/20 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-950/50 border border-indigo-300/25 shrink-0 self-start">
+          <button id="role-mahesh-btn" class="role-btn px-3 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-sky-500 to-emerald-500 text-white transition cursor-pointer">
+            🎮 Mahesh
+          </button>
+          <button id="role-aditi-btn" class="role-btn px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer">
+            👑 Aditi Plan
+          </button>
+        </div>
+
+        <div class="flex-1 w-full">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="text-indigo-100 font-medium flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span id="xp-progress-label">0 / 150 XP to Level 2</span>
+            </span>
+            <span id="today-status-pill" class="font-semibold text-indigo-200/90">Today: 0% • Aim for 70% to lock streak</span>
+          </div>
+          <div class="relative w-full h-2.5 bg-slate-950/70 rounded-full overflow-hidden border border-indigo-300/25">
+            <div id="xp-bar-fill" class="h-full rounded-full bg-gradient-to-r from-fuchsia-500 via-amber-400 to-emerald-400 transition-all duration-500" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Desktop / Tablet Navigation Tabs -->
+    <nav class="hidden sm:flex items-center justify-between gap-2 mb-5">
+      <div class="flex items-center gap-2 flex-wrap">
+        <button data-tab="planner" class="tab-btn nav-active px-4 py-2.5 rounded-xl text-sm font-bold border border-white/15 text-slate-200 hover:text-white transition flex items-center gap-2 cursor-pointer">
+          <i data-lucide="calendar-check-2" class="w-4 h-4"></i> Planner
+        </button>
+        <button data-tab="tracker" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold border border-slate-700/70 bg-slate-900/55 text-slate-200 hover:text-white transition flex items-center gap-2 cursor-pointer">
+          <i data-lucide="moon-star" class="w-4 h-4"></i> Sleep & Eat
+        </button>
+        <button data-tab="dashboard" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold border border-slate-700/70 bg-slate-900/55 text-slate-200 hover:text-white transition flex items-center gap-2 cursor-pointer">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button data-tab="rewards" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold border border-slate-700/70 bg-slate-900/55 text-slate-200 hover:text-white transition flex items-center gap-2 cursor-pointer">
+          <i data-lucide="trophy" class="w-4 h-4"></i> Streaks & Rewards
+        </button>
+      </div>
+      <button id="open-settings-btn" class="px-3 py-2 rounded-xl text-xs font-medium text-slate-300 hover:text-white bg-slate-900/60 border border-slate-700/60 transition flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Reset / Data
+      </button>
+    </nav>
+
+    <!-- Main View Container -->
+    <main id="main-content">
+      <!-- Aditi Coach Banner (shown when Role = Aditi Plan) -->
+      <div id="aditi-coach-banner" class="hidden glass-card rounded-2xl p-4 mb-4 border-pink-400/40 glow-pink">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 text-pink-300 font-bold text-sm">
+              <span>👑 Aditi's Planning & Tracking Mode</span>
+            </div>
+            <p class="text-xs text-slate-300 mt-0.5">Quick-assign a mission to Mahesh's day, leave a note, or hit Cloud Sync to push updates to his phone.</p>
+          </div>
+          <div class="flex items-center flex-wrap gap-1.5">
+            <button data-quick-add="Video shoot prep & gear check|10:30|Work|25" class="quick-add-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 cursor-pointer">+ Shoot Prep</button>
+            <button data-quick-add="Drink 2 glasses water check|14:30|Health|10" class="quick-add-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 cursor-pointer">+ Hydration</button>
+            <button data-quick-add="Edit & review reel cut|16:30|Work|30" class="quick-add-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40 cursor-pointer">+ Reel Edit</button>
+            <button data-quick-add="In bed before 11:15 PM|23:15|Sleep|25" class="quick-add-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 cursor-pointer">+ Early Sleep</button>
+          </div>
+        </div>
+        <div class="mt-3 flex flex-col sm:flex-row gap-2">
+          <input id="coach-note-input" type="text" placeholder="Leave a motivational note for Mahesh today..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950/60 border border-pink-400/35 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-pink-300" />
+          <button id="save-coach-note-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-pink-500 to-fuchsia-500 hover:from-pink-400 hover:to-fuchsia-400 text-white transition cursor-pointer shrink-0">
+            Save Note
+          </button>
+        </div>
+      </div>
+
+      <!-- Coach Note Display (shown in Mahesh mode if note exists) -->
+      <div id="mahesh-note-banner" class="hidden mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-pink-500/18 via-purple-500/18 to-indigo-500/18 border border-pink-300/35 flex items-center gap-3">
+        <span class="text-lg">💌</span>
+        <div class="flex-1 min-w-0">
+          <div class="text-[10px] uppercase tracking-wider font-bold text-pink-300">Note from Aditi</div>
+          <div id="mahesh-note-text" class="text-xs sm:text-sm text-white font-medium mt-0.5"></div>
+        </div>
+      </div>
+
+      <!-- PLANNER VIEW -->
+      <section id="view-planner" class="space-y-4">
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <span>Daily Mission Timeline</span>
+                <span id="planner-count-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/35">0/0 done</span>
+              </h2>
+              <p class="text-xs text-slate-300/80 mt-0.5">Tap any mission to complete, earn XP & coins, and protect Mahesh's streak.</p>
+            </div>
+            <button id="open-add-mission-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-500 to-fuchsia-500 hover:from-indigo-400 hover:to-fuchsia-400 text-white transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0 shadow-md shadow-indigo-500/20">
+              <i data-lucide="plus" class="w-4 h-4"></i> Add Mission
+            </button>
+          </div>
+
+          <!-- Daily Completion Meter -->
+          <div class="mb-4 p-3.5 rounded-xl bg-slate-950/60 border border-indigo-400/20">
+            <div class="flex items-center justify-between text-xs mb-1.5">
+              <span class="text-slate-200 font-semibold">Today's Mission XP</span>
+              <span id="planner-xp-summary" class="font-bold text-emerald-300">0 / 0 XP</span>
+            </div>
+            <div class="relative w-full h-3.5 bg-slate-800/90 rounded-full overflow-hidden">
+              <div id="planner-progress-fill" class="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+              <div class="absolute top-0 bottom-0 left-[70%] w-0.5 bg-amber-300" title="70% Streak Safe Threshold"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1.5">
+              <span>0% Start</span>
+              <span class="text-amber-300 font-semibold">70% Streak Safe</span>
+              <span class="text-emerald-300 font-medium">100% Perfect Day (+25 Bonus)</span>
+            </div>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div id="category-filters" class="flex items-center gap-2 overflow-x-auto pb-2 mb-3">
+            <button data-cat="All" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-indigo-500 to-pink-500 text-white border border-white/25 whitespace-nowrap cursor-pointer">All</button>
+            <button data-cat="Sleep" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/65 text-indigo-300 border border-indigo-400/30 hover:bg-indigo-500/20 whitespace-nowrap cursor-pointer">Sleep</button>
+            <button data-cat="Meals" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/65 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/20 whitespace-nowrap cursor-pointer">Meals</button>
+            <button data-cat="Work" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/65 text-amber-300 border border-amber-400/30 hover:bg-amber-500/20 whitespace-nowrap cursor-pointer">Work</button>
+            <button data-cat="Health" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/65 text-cyan-300 border border-cyan-400/30 hover:bg-cyan-500/20 whitespace-nowrap cursor-pointer">Health</button>
+            <button data-cat="Chill" class="cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/65 text-rose-300 border border-rose-400/30 hover:bg-rose-500/20 whitespace-nowrap cursor-pointer">Chill</button>
+          </div>
+
+          <!-- Mission List -->
+          <div id="missions-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- TRACKER VIEW (SLEEP & EAT) -->
+      <section id="view-tracker" class="hidden space-y-4">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Sleep Tracker Card -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 border-indigo-400/30">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+                  <i data-lucide="moon" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                  <h2 class="text-base font-bold text-white">Sleep Check-In</h2>
+                  <p class="text-xs text-indigo-200/80">Target: 7.5+ hrs • +25 XP</p>
+                </div>
+              </div>
+              <span id="sleep-logged-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Not logged</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+              <div>
+                <label for="sleep-bedtime" class="block text-xs text-slate-300 mb-1">Bedtime</label>
+                <input id="sleep-bedtime" type="time" value="23:30" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-indigo-400/30 text-sm text-white focus:outline-none focus:border-indigo-300" />
+              </div>
+              <div>
+                <label for="sleep-waketime" class="block text-xs text-slate-300 mb-1">Wake Up</label>
+                <input id="sleep-waketime" type="time" value="07:00" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-indigo-400/30 text-sm text-white focus:outline-none focus:border-indigo-300" />
+              </div>
+            </div>
+
+            <div class="p-3 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-between mb-4">
+              <span class="text-xs text-indigo-100">Calculated Duration</span>
+              <span id="sleep-duration-display" class="text-lg font-extrabold text-indigo-200">7.5 hrs</span>
+            </div>
+
+            <div class="mb-4">
+              <span class="block text-xs text-slate-300 mb-2">Sleep Quality</span>
+              <div id="sleep-quality-btns" class="grid grid-cols-5 gap-1.5">
+                <button data-q="1" class="sleep-q-btn py-2 rounded-xl text-xs font-semibold bg-slate-950/60 border border-slate-700 text-slate-300 hover:border-indigo-400 cursor-pointer">1 😵</button>
+                <button data-q="2" class="sleep-q-btn py-2 rounded-xl text-xs font-semibold bg-slate-950/60 border border-slate-700 text-slate-300 hover:border-indigo-400 cursor-pointer">2 😪</button>
+                <button data-q="3" class="sleep-q-btn py-2 rounded-xl text-xs font-semibold bg-slate-950/60 border border-slate-700 text-slate-300 hover:border-indigo-400 cursor-pointer">3 😐</button>
+                <button data-q="4" class="sleep-q-btn py-2 rounded-xl text-xs font-semibold bg-indigo-500/35 border border-indigo-300/70 text-white cursor-pointer">4 😊</button>
+                <button data-q="5" class="sleep-q-btn py-2 rounded-xl text-xs font-semibold bg-slate-950/60 border border-slate-700 text-slate-300 hover:border-indigo-400 cursor-pointer">5 ⚡</button>
+              </div>
+            </div>
+
+            <button id="save-sleep-btn" class="w-full py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-400 hover:to-purple-400 text-white transition cursor-pointer shadow-lg shadow-indigo-500/20">
+              Save Sleep Log (+25 XP)
+            </button>
+          </div>
+
+          <!-- Hydration, Mood & Energy Card -->
+          <div class="glass-card rounded-2xl p-4 sm:p-5 border-cyan-400/30 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/25">
+                    <i data-lucide="droplets" class="w-5 h-5 text-white"></i>
+                  </div>
+                  <div>
+                    <h2 class="text-base font-bold text-white">Water & Vitals</h2>
+                    <p class="text-xs text-cyan-200/80">8 glasses = +15 XP bonus</p>
+                  </div>
+                </div>
+                <span id="water-count-badge" class="text-sm font-extrabold text-cyan-300">0 / 8</span>
+              </div>
+
+              <!-- Water Glass Buttons -->
+              <div id="water-glasses" class="grid grid-cols-4 sm:grid-cols-8 gap-2 mb-5"></div>
+
+              <!-- Mood Selector -->
+              <div class="mb-5">
+                <span class="block text-xs text-slate-300 mb-2">Current Mood</span>
+                <div id="mood-btns" class="grid grid-cols-5 gap-1.5">
+                  <button data-mood="Fired Up" class="mood-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-slate-950/60 border border-slate-700 text-slate-300 cursor-pointer flex flex-col items-center gap-1">
+                    <span class="text-base">🔥</span><span>Fired</span>
+                  </button>
+                  <button data-mood="Happy" class="mood-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 cursor-pointer flex flex-col items-center gap-1">
+                    <span class="text-base">😄</span><span>Good</span>
+                  </button>
+                  <button data-mood="Calm" class="mood-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-slate-950/60 border border-slate-700 text-slate-300 cursor-pointer flex flex-col items-center gap-1">
+                    <span class="text-base">😌</span><span>Calm</span>
+                  </button>
+                  <button data-mood="Tired" class="mood-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-slate-950/60 border border-slate-700 text-slate-300 cursor-pointer flex flex-col items-center gap-1">
+                    <span class="text-base">🥱</span><span>Tired</span>
+                  </button>
+                  <button data-mood="Stressed" class="mood-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-slate-950/60 border border-slate-700 text-slate-300 cursor-pointer flex flex-col items-center gap-1">
+                    <span class="text-base">😤</span><span>Busy</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Energy Slider -->
+            <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/30">
+              <div class="flex items-center justify-between text-xs mb-2">
+                <span class="text-amber-100 font-semibold">Energy Level</span>
+                <span id="energy-value-display" class="font-bold text-amber-300">7 / 10</span>
+              </div>
+              <input id="energy-slider" type="range" min="1" max="10" value="7" class="w-full accent-amber-400 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Meal Tracker Card -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 border-emerald-400/30">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
+                <i data-lucide="utensils" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <h2 class="text-base font-bold text-white">Meal Tracker</h2>
+                <p class="text-xs text-emerald-200/80">On-time meal (+15 XP) • Healthy Bonus (+10 XP)</p>
+              </div>
+            </div>
+            <span id="meals-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/35">0 / 4 logged</span>
+          </div>
+          <div id="meals-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- DASHBOARD VIEW -->
+      <section id="view-dashboard" class="hidden space-y-4">
+        <div id="dashboard-demo-banner" class="glass-card rounded-2xl p-4 border-amber-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-pink-500 flex items-center justify-center shrink-0">
+              <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white">Want to see how a full week looks?</h3>
+              <p class="text-xs text-slate-300 mt-0.5">Right now the dashboard shows today's live logs. Toggle Demo Week to preview vibrant charts & heatmaps.</p>
+            </div>
+          </div>
+          <button id="banner-demo-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 transition cursor-pointer shrink-0">
+            Preview Demo Week
+          </button>
+        </div>
+
+        <!-- Colorful KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="glass-card rounded-2xl p-4 border-emerald-400/35">
+            <div class="text-xs text-emerald-200 flex items-center justify-between">
+              <span>Today's Score</span>
+              <i data-lucide="target" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <div id="kpi-score" class="text-2xl font-extrabold text-emerald-300 mt-1.5">0%</div>
+            <div id="kpi-score-sub" class="text-[11px] text-slate-300 mt-1">Aim for 70%+</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4 border-indigo-400/35">
+            <div class="text-xs text-indigo-200 flex items-center justify-between">
+              <span>Last Sleep</span>
+              <i data-lucide="moon" class="w-4 h-4 text-indigo-400"></i>
+            </div>
+            <div id="kpi-sleep" class="text-2xl font-extrabold text-indigo-300 mt-1.5">—</div>
+            <div id="kpi-sleep-sub" class="text-[11px] text-slate-300 mt-1">Target: 7.5 hrs</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4 border-cyan-400/35">
+            <div class="text-xs text-cyan-200 flex items-center justify-between">
+              <span>Water Today</span>
+              <i data-lucide="droplets" class="w-4 h-4 text-cyan-400"></i>
+            </div>
+            <div id="kpi-water" class="text-2xl font-extrabold text-cyan-300 mt-1.5">0 / 8</div>
+            <div id="kpi-water-sub" class="text-[11px] text-slate-300 mt-1">Glasses logged</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4 border-amber-400/35">
+            <div class="text-xs text-amber-200 flex items-center justify-between">
+              <span>Current Streak</span>
+              <i data-lucide="flame" class="w-4 h-4 text-amber-400"></i>
+            </div>
+            <div id="kpi-streak" class="text-2xl font-extrabold text-amber-300 mt-1.5">0 days</div>
+            <div id="kpi-streak-sub" class="text-[11px] text-slate-300 mt-1">Best: 0 days</div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white">7-Day Sleep Trend</h3>
+              <span class="text-[11px] text-indigo-300 font-semibold">Goal: 7.5h</span>
+            </div>
+            <div class="relative h-60 w-full">
+              <canvas id="sleepChart"></canvas>
+            </div>
+          </div>
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-white">Daily Completion Score</h3>
+              <span class="text-[11px] text-pink-300 font-semibold">Last 7 days</span>
+            </div>
+            <div class="relative h-60 w-full">
+              <canvas id="scoreChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Category Donut + 28-Day Heatmap -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="glass-card rounded-2xl p-4 sm:p-5">
+            <h3 class="text-sm font-bold text-white mb-3">Today's Category Mix</h3>
+            <div class="relative h-56 w-full">
+              <canvas id="categoryChart"></canvas>
+            </div>
+          </div>
+          <div class="glass-card rounded-2xl p-4 sm:p-5 lg:col-span-2">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-white">28-Day Consistency Heatmap</h3>
+                <p class="text-xs text-slate-300/80 mt-0.5">Tap any square to inspect that day's score</p>
+              </div>
+              <div class="flex items-center gap-1 text-[10px] text-slate-300">
+                <span>Low</span>
+                <span class="w-3 h-3 rounded bg-slate-800 inline-block"></span>
+                <span class="w-3 h-3 rounded bg-purple-700 inline-block"></span>
+                <span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span>
+                <span class="w-3 h-3 rounded bg-amber-400 inline-block"></span>
+                <span>100%</span>
+              </div>
+            </div>
+            <div id="heatmap-grid" class="grid grid-cols-7 gap-2 mt-4"></div>
+            <p id="heatmap-caption" class="text-xs text-slate-300 mt-3">Tap or hover a square to inspect that day's completion score.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- REWARDS VIEW -->
+      <section id="view-rewards" class="hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-4 rounded-xl bg-gradient-to-br from-amber-500/15 to-orange-500/15 border border-amber-400/35">
+              <div class="flex items-center gap-2 text-amber-300 font-bold text-sm mb-1">
+                <i data-lucide="flame" class="w-4 h-4"></i> Streak Shield Rules
+              </div>
+              <p class="text-xs text-slate-200 leading-relaxed">
+                Hit <strong>70% daily completion</strong> to keep the flame alive. Rough day? A weekly <strong>Streak Freeze</strong> saves it automatically.
+              </p>
+            </div>
+            <div class="p-4 rounded-xl bg-gradient-to-br from-cyan-500/15 to-blue-500/15 border border-cyan-400/35 flex flex-col justify-between">
+              <div>
+                <div class="text-xs text-cyan-200">Streak Freeze Bank</div>
+                <div id="reward-freeze-count" class="text-xl font-extrabold text-cyan-300 mt-1">1 Freeze Token</div>
+              </div>
+              <button id="buy-freeze-btn" class="mt-3 px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-500/25 hover:bg-cyan-500/35 text-cyan-100 border border-cyan-300/40 transition cursor-pointer">
+                Buy Extra Freeze (100 coins)
+              </button>
+            </div>
+            <div class="p-4 rounded-xl bg-gradient-to-br from-fuchsia-500/15 to-indigo-500/15 border border-fuchsia-400/35">
+              <div class="text-xs text-fuchsia-200 mb-2">Level Roadmap</div>
+              <div class="flex flex-wrap gap-1.5" id="level-roadmap"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                <span>Reward Shop</span>
+                <span id="shop-coins-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/35">0 Coins</span>
+              </h2>
+              <p class="text-xs text-slate-300/80 mt-0.5">Redeem coins for guilt-free treats & milestone upgrades.</p>
+            </div>
+            <button id="open-add-reward-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white transition flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+              <i data-lucide="plus" class="w-4 h-4"></i> Add Reward
+            </button>
+          </div>
+          <div id="rewards-grid" class="space-y-5"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 sm:p-5">
+          <h3 class="text-sm font-bold text-white mb-3 flex items-center gap-2">
+            <i data-lucide="gift" class="w-4 h-4 text-pink-400"></i> Claimed Rewards Log
+          </h3>
+          <div id="redeemed-list" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="sm:hidden fixed bottom-0 left-0 right-0 bg-slate-950/92 backdrop-blur-xl border-t border-indigo-400/25 px-2 py-2 z-40">
+    <div class="grid grid-cols-4 gap-1">
+      <button data-tab="planner" class="tab-btn-mobile py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-bold text-white bg-gradient-to-r from-indigo-500 to-pink-500 cursor-pointer">
+        <i data-lucide="calendar-check-2" class="w-4 h-4"></i><span>Planner</span>
+      </button>
+      <button data-tab="tracker" class="tab-btn-mobile py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-semibold text-slate-400 cursor-pointer">
+        <i data-lucide="moon-star" class="w-4 h-4"></i><span>Tracker</span>
+      </button>
+      <button data-tab="dashboard" class="tab-btn-mobile py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-semibold text-slate-400 cursor-pointer">
+        <i data-lucide="bar-chart-3" class="w-4 h-4"></i><span>Stats</span>
+      </button>
+      <button data-tab="rewards" class="tab-btn-mobile py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-semibold text-slate-400 cursor-pointer">
+        <i data-lucide="trophy" class="w-4 h-4"></i><span>Rewards</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Supabase Cloud Sync Modal -->
+  <div id="sync-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-lg p-5 border border-sky-400/40 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-sky-300"></i> Supabase Live Sync (Aditi ↔ Mahesh)
+        </h3>
+        <button id="close-sync-modal" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Connect a free Supabase project so Mahesh logs on his phone and you see & plan his day live on yours. Settings stay saved in your browser.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label for="sb-url" class="block text-xs text-sky-200 mb-1">Supabase Project URL</label>
+          <input id="sb-url" type="url" placeholder="https://your-project.supabase.co" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-xs text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label for="sb-key" class="block text-xs text-sky-200 mb-1">Supabase Anon Public Key</label>
+          <input id="sb-key" type="password" placeholder="eyJhbGciOi..." class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-xs text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <div>
+          <label for="sb-room" class="block text-xs text-sky-200 mb-1">Shared Room ID (same on both phones)</label>
+          <input id="sb-room" type="text" value="mahesh-os-2026" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-xs text-white focus:outline-none focus:border-sky-400" />
+        </div>
+      </div>
+
+      <div id="sync-last-msg" class="text-[11px] text-slate-400">Status: Not connected (running in local mode).</div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="sb-connect-btn" class="py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white transition cursor-pointer">
+          Connect & Push
+        </button>
+        <button id="sb-pull-btn" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
+          Pull Latest
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-slate-700/60">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-slate-200">1-Time SQL Table Setup</span>
+          <button id="copy-sql-btn" class="text-[11px] font-bold text-sky-300 hover:text-sky-200 cursor-pointer">Copy SQL</button>
+        </div>
+        <pre id="sql-snippet" class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[10px] text-emerald-300 overflow-x-auto">create table if not exists public.planner_state (
+  room_id text primary key,
+  data jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table public.planner_state enable row level security;
+create policy "Allow room sync" on public.planner_state
+  for all using (true) with check (true);</pre>
+      </div>
+      <button id="sb-disconnect-btn" class="w-full py-2 rounded-xl text-[11px] font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition cursor-pointer">
+        Disconnect Cloud Sync (Stay Local)
+      </button>
+    </div>
+  </div>
+
+  <!-- Add Mission Modal -->
+  <div id="mission-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md p-5 border border-indigo-400/40">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white">Add Daily Mission</h3>
+        <button id="close-mission-modal" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="add-mission-form" class="space-y-3">
+        <div>
+          <label for="m-title" class="block text-xs text-slate-300 mb-1">Mission Title</label>
+          <input id="m-title" required placeholder="e.g., Edit reel rough cut" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="m-time" class="block text-xs text-slate-300 mb-1">Time</label>
+            <input id="m-time" type="time" value="15:00" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400" />
+          </div>
+          <div>
+            <label for="m-cat" class="block text-xs text-slate-300 mb-1">Category</label>
+            <select id="m-cat" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400">
+              <option value="Work">Work</option>
+              <option value="Sleep">Sleep</option>
+              <option value="Meals">Meals</option>
+              <option value="Health">Health</option>
+              <option value="Chill">Chill</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="m-xp" class="block text-xs text-slate-300 mb-1">XP Reward</label>
+          <input id="m-xp" type="number" min="5" max="100" step="5" value="20" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-500 to-fuchsia-500 hover:from-indigo-400 hover:to-fuchsia-400 text-white transition cursor-pointer mt-2">
+          Add to Timeline
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Reward Modal -->
+  <div id="reward-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md p-5 border border-emerald-400/40">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white">Create Custom Reward</h3>
+        <button id="close-reward-modal" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="add-reward-form" class="space-y-3">
+        <div>
+          <label for="r-title" class="block text-xs text-slate-300 mb-1">Reward Name</label>
+          <input id="r-title" required placeholder="e.g., Cold brew + pastry" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="r-tier" class="block text-xs text-slate-300 mb-1">Tier</label>
+            <select id="r-tier" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400">
+              <option value="Daily">Daily Win</option>
+              <option value="Weekly">Weekly Treat</option>
+              <option value="Milestone">Milestone</option>
+            </select>
+          </div>
+          <div>
+            <label for="r-cost" class="block text-xs text-slate-300 mb-1">Cost (Coins)</label>
+            <input id="r-cost" type="number" min="10" max="2000" step="10" value="80" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+        <div>
+          <label for="r-icon" class="block text-xs text-slate-300 mb-1">Emoji Badge</label>
+          <input id="r-icon" maxlength="4" value="🎁" class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white transition cursor-pointer mt-2">
+          Save Reward
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings / Reset Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md p-5 border border-slate-600/70 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Planner Data & Controls</h3>
+        <button id="close-settings-modal" class="text-slate-400 hover:text-white cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        All progress saves locally and syncs automatically if Supabase is connected. Export a backup or start completely fresh anytime.
+      </p>
+      <div class="grid grid-cols-1 gap-2.5">
+        <button id="export-json-btn" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 transition cursor-pointer">
+          Copy Progress Backup (JSON)
+        </button>
+        <button id="reset-all-btn" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/40 transition cursor-pointer">
+          Reset Today & All Stats to Fresh Start
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'mahesh_os_v2';
+    const SB_CONFIG_KEY = 'mahesh_os_supabase_cfg';
+
+    const LEVELS = [
+      { level: 1, name: 'Rookie', minXP: 0 },
+      { level: 2, name: 'Starter', minXP: 150 },
+      { level: 3, name: 'Builder', minXP: 350 },
+      { level: 4, name: 'Consistent', minXP: 650 },
+      { level: 5, name: 'Creator Pro', minXP: 1050 },
+      { level: 6, name: 'Legend', minXP: 1550 }
+    ];
+
+    const CAT_STYLES = {
+      Sleep: { bg: 'bg-indigo-500/25', text: 'text-indigo-200', border: 'border-indigo-400/45', color: '#818CF8' },
+      Meals: { bg: 'bg-emerald-500/25', text: 'text-emerald-200', border: 'border-emerald-400/45', color: '#34D399' },
+      Work: { bg: 'bg-amber-500/25', text: 'text-amber-200', border: 'border-amber-400/45', color: '#FBBF24' },
+      Health: { bg: 'bg-cyan-500/25', text: 'text-cyan-200', border: 'border-cyan-400/45', color: '#22D3EE' },
+      Chill: { bg: 'bg-pink-500/25', text: 'text-pink-200', border: 'border-pink-400/45', color: '#F472B6' }
+    };
+
+    const DEFAULT_MISSIONS = [
+      { id: 'm1', time: '07:00', title: 'Wake up + sunlight & hydrate', category: 'Sleep', xp: 15, done: false },
+      { id: 'm2', time: '08:00', title: 'Protein-rich breakfast', category: 'Meals', xp: 15, done: false },
+      { id: 'm3', time: '09:30', title: 'Deep work / morning focus block', category: 'Work', xp: 30, done: false },
+      { id: 'm4', time: '11:30', title: 'Shoot planning / creative sprint', category: 'Work', xp: 25, done: false },
+      { id: 'm5', time: '13:30', title: 'Proper lunch (away from screen)', category: 'Meals', xp: 15, done: false },
+      { id: 'm6', time: '16:00', title: 'Afternoon wrap-up & tasks', category: 'Work', xp: 20, done: false },
+      { id: 'm7', time: '18:00', title: 'Workout / walk / movement (30m)', category: 'Health', xp: 25, done: false },
+      { id: 'm8', time: '20:30', title: 'Balanced dinner on time', category: 'Meals', xp: 15, done: false },
+      { id: 'm9', time: '21:30', title: 'Guilt-free chill / hobbies', category: 'Chill', xp: 10, done: false },
+      { id: 'm10', time: '23:15', title: 'Screens off & wind-down routine', category: 'Sleep', xp: 20, done: false }
+    ];
+
+    const DEFAULT_MEALS = [
+      { id: 'breakfast', name: 'Breakfast', target: '08:00 AM', status: 'pending', healthy: false, note: '' },
+      { id: 'lunch', name: 'Lunch', target: '01:30 PM', status: 'pending', healthy: false, note: '' },
+      { id: 'snack', name: 'Evening Snack', target: '05:00 PM', status: 'pending', healthy: false, note: '' },
+      { id: 'dinner', name: 'Dinner', target: '08:30 PM', status: 'pending', healthy: false, note: '' }
+    ];
+
+    const DEFAULT_REWARDS = [
+      { id: 'r1', title: 'Favorite Iced Coffee', tier: 'Daily', cost: 40, icon: '☕' },
+      { id: 'r2', title: 'Guilt-Free Gaming Hour', tier: 'Daily', cost: 60, icon: '🎮' },
+      { id: 'r3', title: 'Skip One Chore Pass', tier: 'Daily', cost: 80, icon: '🎟️' },
+      { id: 'r4', title: 'Weekend Cheat Meal', tier: 'Weekly', cost: 150, icon: '🍕' },
+      { id: 'r5', title: 'Movie Night Out', tier: 'Weekly', cost: 180, icon: '🎬' },
+      { id: 'r6', title: 'Sunday Late Wake-Up Pass', tier: 'Weekly', cost: 200, icon: '😴' },
+      { id: 'r7', title: 'New Gear / Tech Upgrade', tier: 'Milestone', cost: 500, icon: '🎧' },
+      { id: 'r8', title: 'Full Day Outing / Trip Fund', tier: 'Milestone', cost: 700, icon: '🚀' }
+    ];
+
+    function getTodayKey() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function createFreshState() {
+      return {
+        xp: 0,
+        coins: 0,
+        streak: 0,
+        bestStreak: 0,
+        freezes: 1,
+        coachNote: '',
+        perfectBonusClaimed: false,
+        waterBonusClaimed: false,
+        sleep: { bedtime: '23:30', waketime: '07:00', duration: 7.5, quality: 4, logged: false },
+        water: 0,
+        mood: 'Happy',
+        energy: 7,
+        missions: JSON.parse(JSON.stringify(DEFAULT_MISSIONS)),
+        meals: JSON.parse(JSON.stringify(DEFAULT_MEALS)),
+        rewards: JSON.parse(JSON.stringify(DEFAULT_REWARDS)),
+        redeemed: [],
+        history: {},
+        demoMode: false
+      };
+    }
+
+    let state = loadState();
+    let sbConfig = loadSbConfig();
+    let realStateBackup = null;
+    let activeTab = 'planner';
+    let activeRole = 'mahesh'; // 'mahesh' | 'aditi'
+    let activeCategory = 'All';
+    let charts = { sleep: null, score: null, category: null };
+    let pushTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('mahesh_os_v1');
+        if (!raw) return createFreshState();
+        return { ...createFreshState(), ...JSON.parse(raw) };
+      } catch (e) {
+        return createFreshState();
+      }
+    }
+
+    function loadSbConfig() {
+      try {
+        const raw = localStorage.getItem(SB_CONFIG_KEY);
+        return raw ? JSON.parse(raw) : { url: '', key: '', room: 'mahesh-os-2026', connected: false, lastSync: '' };
+      } catch (e) {
+        return { url: '', key: '', room: 'mahesh-os-2026', connected: false, lastSync: '' };
+      }
+    }
+
+    function saveSbConfig() {
+      try { localStorage.setItem(SB_CONFIG_KEY, JSON.stringify(sbConfig)); } catch (e) {}
+    }
+
+    function saveState() {
+      if (state.demoMode) return;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (sbConfig.connected && sbConfig.url && sbConfig.key) {
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(() => { pushToSupabase(true); }, 900);
+      }
+    }
+
+    function normalizeUrl(url) {
+      return String(url || '').trim().replace(/\/+$/, '');
+    }
+
+    async function pushToSupabase(silent = false) {
+      if (!sbConfig.url || !sbConfig.key || !sbConfig.room) return;
+      const base = normalizeUrl(sbConfig.url);
+      try {
+        const res = await fetch(`${base}/rest/v1/planner_state?on_conflict=room_id`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': sbConfig.key,
+            'Authorization': `Bearer ${sbConfig.key}`,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
+            room_id: sbConfig.room,
+            data: state,
+            updated_at: new Date().toISOString()
+          }])
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        sbConfig.connected = true;
+        sbConfig.lastSync = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        saveSbConfig();
+        updateSyncUI('synced');
+        if (!silent) showToast('☁️ Synced to Supabase!', 'cyan');
+      } catch (err) {
+        updateSyncUI('error');
+        if (!silent) showToast(`Sync failed (${err.message}). Check URL, key & SQL table.`, 'rose');
+      }
+    }
+
+    async function pullFromSupabase() {
+      if (!sbConfig.url || !sbConfig.key || !sbConfig.room) {
+        showToast('Enter Supabase URL & key first.', 'rose');
+        return;
+      }
+      const base = normalizeUrl(sbConfig.url);
+      try {
+        const res = await fetch(`${base}/rest/v1/planner_state?room_id=eq.${encodeURIComponent(sbConfig.room)}&select=data,updated_at`, {
+          headers: {
+            'apikey': sbConfig.key,
+            'Authorization': `Bearer ${sbConfig.key}`
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        if (!rows || rows.length === 0) {
+          showToast('No cloud save found yet for this room — pushing current state.', 'amber');
+          await pushToSupabase(false);
+          return;
+        }
+        state = { ...createFreshState(), ...rows[0].data, demoMode: false };
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        sbConfig.connected = true;
+        sbConfig.lastSync = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        saveSbConfig();
+        updateSyncUI('synced');
+        renderAll();
+        showToast('☁️ Pulled latest updates!', 'emerald');
+      } catch (err) {
+        updateSyncUI('error');
+        showToast(`Pull failed (${err.message}).`, 'rose');
+      }
+    }
+
+    function updateSyncUI(status) {
+      const label = document.getElementById('sync-status-label');
+      const msg = document.getElementById('sync-last-msg');
+      if (status === 'synced' || (sbConfig.connected && status !== 'error')) {
+        label.textContent = sbConfig.lastSync ? `Synced ${sbConfig.lastSync}` : 'Cloud Synced';
+        msg.textContent = `Status: Connected to room "${sbConfig.room}" • Last sync: ${sbConfig.lastSync || 'just now'}`;
+        msg.className = 'text-[11px] text-emerald-300 font-medium';
+      } else if (status === 'error') {
+        label.textContent = 'Sync Issue';
+        msg.textContent = 'Status: Could not reach Supabase. Still saving safely in your browser.';
+        msg.className = 'text-[11px] text-rose-300 font-medium';
+      } else {
+        label.textContent = 'Local Only';
+        msg.textContent = 'Status: Not connected (running in local mode).';
+        msg.className = 'text-[11px] text-slate-400';
+      }
+    }
+
+    function createDemoState() {
+      const demo = createFreshState();
+      demo.demoMode = true;
+      demo.xp = 740;
+      demo.coins = 260;
+      demo.streak = 6;
+      demo.bestStreak = 9;
+      demo.freezes = 2;
+      demo.coachNote = 'Drink water before the afternoon shoot & hit bed by 11:15 PM! 💪';
+      demo.sleep = { bedtime: '23:15', waketime: '07:00', duration: 7.8, quality: 5, logged: true };
+      demo.water = 6;
+      demo.mood = 'Fired Up';
+      demo.energy = 8;
+
+      demo.missions = DEFAULT_MISSIONS.map((m, idx) => ({ ...m, done: idx < 7 }));
+      demo.meals = [
+        { id: 'breakfast', name: 'Breakfast', target: '08:00 AM', status: 'ontime', healthy: true, note: 'Poha + eggs' },
+        { id: 'lunch', name: 'Lunch', target: '01:30 PM', status: 'ontime', healthy: true, note: 'Dal, rice, salad' },
+        { id: 'snack', name: 'Evening Snack', target: '05:00 PM', status: 'pending', healthy: false, note: '' },
+        { id: 'dinner', name: 'Dinner', target: '08:30 PM', status: 'pending', healthy: false, note: '' }
+      ];
+      demo.redeemed = [
+        { title: 'Favorite Iced Coffee', icon: '☕', cost: 40, date: '2 days ago' }
+      ];
+
+      const sampleScores = [72, 85, 90, 48, 78, 100, 82, 65, 95, 88, 70, 55, 80, 92, 76, 100, 84, 60, 74, 88, 95, 78, 86, 92, 74, 88, 94];
+      const sampleSleep = [7.0, 7.6, 8.0, 6.2, 7.4, 8.1, 7.5];
+      const now = new Date();
+      for (let i = 27; i >= 1; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        const score = sampleScores[27 - i] || 75;
+        demo.history[key] = {
+          score,
+          sleep: i <= 7 ? sampleSleep[7 - i] : +(6.4 + (score / 100) * 1.6).toFixed(1),
+          water: Math.max(4, Math.min(8, Math.round(score / 13))),
+          xp: Math.round(score * 1.6)
+        };
+      }
+      return demo;
+    }
+
+    function showToast(msg, accent = 'emerald') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        emerald: 'border-emerald-400/60 bg-slate-900/95 text-emerald-200',
+        amber: 'border-amber-400/60 bg-slate-900/95 text-amber-200',
+        indigo: 'border-indigo-400/60 bg-slate-900/95 text-indigo-200',
+        rose: 'border-rose-400/60 bg-slate-900/95 text-rose-200',
+        cyan: 'border-cyan-400/60 bg-slate-900/95 text-cyan-200',
+        pink: 'border-pink-400/60 bg-slate-900/95 text-pink-200'
+      };
+      const el = document.createElement('div');
+      el.className = `toast-enter px-3.5 py-2.5 rounded-xl border text-xs font-bold shadow-xl flex items-center gap-2 ${colors[accent] || colors.emerald}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2400);
+    }
+
+    function burstConfetti(scale = 0.7) {
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: Math.round(70 * scale),
+          spread: 65,
+          origin: { y: 0.72 },
+          colors: ['#EC4899', '#10B981', '#F59E0B', '#38BDF8', '#A855F7']
+        });
+      }
+    }
+
+    function getLevelInfo(xp) {
+      let current = LEVELS[0];
+      let next = LEVELS[1];
+      for (let i = 0; i < LEVELS.length; i++) {
+        if (xp >= LEVELS[i].minXP) {
+          current = LEVELS[i];
+          next = LEVELS[i + 1] || null;
+        }
+      }
+      return { current, next };
+    }
+
+    function awardPoints(xpDelta, coinDelta = xpDelta, label = '') {
+      const oldLvl = getLevelInfo(state.xp).current.level;
+      state.xp = Math.max(0, state.xp + xpDelta);
+      state.coins = Math.max(0, state.coins + coinDelta);
+      const newLvl = getLevelInfo(state.xp).current.level;
+      if (xpDelta > 0) showToast(`${label ? label + ' ' : ''}+${xpDelta} XP • +${coinDelta} Coins`, 'emerald');
+      if (newLvl > oldLvl) {
+        burstConfetti(1.2);
+        showToast(`LEVEL UP! Mahesh reached Level ${newLvl}!`, 'amber');
+      }
+    }
+
+    function getTodayCompletion() {
+      const totalMissionXP = state.missions.reduce((acc, m) => acc + Number(m.xp || 0), 0);
+      const doneMissionXP = state.missions.filter(m => m.done).reduce((acc, m) => acc + Number(m.xp || 0), 0);
+      const mealScore = state.meals.filter(m => m.status === 'ontime').length / Math.max(1, state.meals.length);
+      const sleepScore = state.sleep.logged ? 1 : 0;
+      const waterScore = Math.min(1, state.water / 8);
+      const missionPct = totalMissionXP > 0 ? doneMissionXP / totalMissionXP : 0;
+      const pct = Math.round(missionPct * 55 + mealScore * 20 + sleepScore * 15 + waterScore * 10);
+      return {
+        pct: Math.min(100, pct),
+        doneMissionXP,
+        totalMissionXP,
+        doneCount: state.missions.filter(m => m.done).length,
+        totalCount: state.missions.length
+      };
+    }
+
+    function syncTodayHistory() {
+      const comp = getTodayCompletion();
+      const key = getTodayKey();
+      state.history[key] = {
+        score: comp.pct,
+        sleep: state.sleep.logged ? state.sleep.duration : 0,
+        water: state.water,
+        xp: comp.doneMissionXP
+      };
+      if (comp.pct === 100 && !state.perfectBonusClaimed && !state.demoMode) {
+        state.perfectBonusClaimed = true;
+        awardPoints(25, 25, 'PERFECT DAY!');
+        burstConfetti(1.4);
+      }
+      if (!state.demoMode) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yKey = yesterday.toISOString().slice(0, 10);
+        const yDone = state.history[yKey] && state.history[yKey].score >= 70;
+        if (comp.pct >= 70 && state.streak === 0) {
+          state.streak = yDone ? state.streak + 1 : 1;
+          state.bestStreak = Math.max(state.bestStreak, state.streak);
+          showToast('🔥 Streak Locked! 70%+ reached today.', 'amber');
+        }
+      }
+      saveState();
+    }
+
+    function calcSleepDuration(bedtime, waketime) {
+      if (!bedtime || !waketime) return 0;
+      const [bh, bm] = bedtime.split(':').map(Number);
+      const [wh, wm] = waketime.split(':').map(Number);
+      let bMin = bh * 60 + bm;
+      let wMin = wh * 60 + wm;
+      if (wMin <= bMin) wMin += 24 * 60;
+      return +((wMin - bMin) / 60).toFixed(1);
+    }
+
+    function renderRoleUI() {
+      const isAditi = activeRole === 'aditi';
+      document.getElementById('role-mahesh-btn').className = !isAditi
+        ? 'role-btn px-3 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-sky-500 to-emerald-500 text-white transition cursor-pointer'
+        : 'role-btn px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer';
+      document.getElementById('role-aditi-btn').className = isAditi
+        ? 'role-btn px-3 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-pink-500 to-amber-500 text-white transition cursor-pointer'
+        : 'role-btn px-3 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer';
+
+      document.getElementById('aditi-coach-banner').classList.toggle('hidden', !isAditi);
+      document.getElementById('coach-note-input').value = state.coachNote || '';
+
+      const showMaheshNote = !isAditi && Boolean(state.coachNote && state.coachNote.trim());
+      document.getElementById('mahesh-note-banner').classList.toggle('hidden', !showMaheshNote);
+      document.getElementById('mahesh-note-text').textContent = state.coachNote || '';
+    }
+
+    function renderHeader() {
+      const now = new Date();
+      const fmt = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+      document.getElementById('header-date').textContent = `${fmt} • Colorful Daily Hub`;
+
+      const { current, next } = getLevelInfo(state.xp);
+      document.getElementById('level-badge').textContent = `LVL ${current.level} • ${current.name}`;
+      document.getElementById('demo-badge').classList.toggle('hidden', !state.demoMode);
+      document.getElementById('toggle-demo-label').textContent = state.demoMode ? 'Exit Demo' : 'Preview Demo';
+
+      document.getElementById('stat-streak').textContent = `${state.streak} day${state.streak === 1 ? '' : 's'}`;
+      document.getElementById('stat-coins').textContent = String(state.coins);
+      document.getElementById('stat-freezes').textContent = String(state.freezes);
+
+      if (next) {
+        const span = Math.max(1, next.minXP - current.minXP);
+        const prog = Math.max(0, Math.min(100, Math.round(((state.xp - current.minXP) / span) * 100)));
+        document.getElementById('xp-progress-label').textContent = `${state.xp} / ${next.minXP} XP to Level ${next.level}`;
+        document.getElementById('xp-bar-fill').style.width = `${prog}%`;
+      } else {
+        document.getElementById('xp-progress-label').textContent = `${state.xp} XP • Max Level Reached!`;
+        document.getElementById('xp-bar-fill').style.width = '100%';
+      }
+
+      const comp = getTodayCompletion();
+      const statusEl = document.getElementById('today-status-pill');
+      if (comp.pct >= 100) {
+        statusEl.textContent = 'Today: 100% • Perfect Day!';
+        statusEl.className = 'font-bold text-emerald-300';
+      } else if (comp.pct >= 70) {
+        statusEl.textContent = `Today: ${comp.pct}% • Streak Protected!`;
+        statusEl.className = 'font-bold text-amber-300';
+      } else {
+        statusEl.textContent = `Today: ${comp.pct}% • Aim for 70% to lock streak`;
+        statusEl.className = 'font-semibold text-indigo-200/90';
+      }
+      updateSyncUI(sbConfig.connected ? 'synced' : 'local');
+    }
+
+    function renderPlanner() {
+      const comp = getTodayCompletion();
+      document.getElementById('planner-count-badge').textContent = `${comp.doneCount}/${comp.totalCount} done`;
+      document.getElementById('planner-xp-summary').textContent = `${comp.doneMissionXP} / ${comp.totalMissionXP} XP`;
+      document.getElementById('planner-progress-fill').style.width = `${comp.pct}%`;
+
+      document.querySelectorAll('.cat-pill').forEach(btn => {
+        const active = btn.dataset.cat === activeCategory;
+        if (active) {
+          btn.className = 'cat-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-gradient-to-r from-indigo-500 to-pink-500 text-white border border-white/25 whitespace-nowrap cursor-pointer';
+        } else {
+          const c = btn.dataset.cat;
+          const styleMap = {
+            All: 'text-slate-200 border-slate-600/50',
+            Sleep: 'text-indigo-300 border-indigo-400/35',
+            Meals: 'text-emerald-300 border-emerald-400/35',
+            Work: 'text-amber-300 border-amber-400/35',
+            Health: 'text-cyan-300 border-cyan-400/35',
+            Chill: 'text-pink-300 border-pink-400/35'
+          };
+          btn.className = `cat-pill px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900/65 ${styleMap[c] || ''} border hover:bg-slate-800 whitespace-nowrap cursor-pointer`;
+        }
+      });
+
+      const listEl = document.getElementById('missions-list');
+      const sorted = [...state.missions]
+        .filter(m => activeCategory === 'All' || m.category === activeCategory)
+        .sort((a, b) => a.time.localeCompare(b.time));
+
+      if (sorted.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-8 text-sm text-slate-300">No missions in this category yet. Tap "Add Mission" to add one.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = sorted.map(m => {
+        const cs = CAT_STYLES[m.category] || CAT_STYLES.Work;
+        return `
+          <div class="group flex items-center gap-3 p-3.5 rounded-xl border transition ${
+            m.done
+              ? 'bg-emerald-500/15 border-emerald-400/40'
+              : 'bg-slate-950/55 border-slate-700/60 hover:border-fuchsia-400/45'
+          }">
+            <button data-toggle-mission="${m.id}" class="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition cursor-pointer ${
+              m.done
+                ? 'bg-gradient-to-br from-emerald-400 to-teal-500 border-emerald-300 text-slate-950'
+                : 'border-slate-500 bg-slate-800/80 hover:border-pink-400 text-transparent'
+            }" aria-label="Toggle mission">
+              <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
+            </button>
+            <div class="text-xs font-mono text-sky-200 w-12 shrink-0">${m.time}</div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-semibold ${m.done ? 'line-through text-slate-400' : 'text-white'} truncate">${escapeHtml(m.title)}</div>
+              <div class="flex items-center gap-2 mt-1">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${cs.bg} ${cs.text} ${cs.border}">${m.category}</span>
+                <span class="text-[11px] font-bold text-amber-300">+${m.xp} XP</span>
+              </div>
+            </div>
+            <button data-del-mission="${m.id}" class="opacity-65 sm:opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer" title="Delete mission">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderTracker() {
+      document.getElementById('sleep-bedtime').value = state.sleep.bedtime;
+      document.getElementById('sleep-waketime').value = state.sleep.waketime;
+      const dur = calcSleepDuration(state.sleep.bedtime, state.sleep.waketime);
+      document.getElementById('sleep-duration-display').textContent = `${dur} hrs`;
+
+      const sleepBadge = document.getElementById('sleep-logged-badge');
+      if (state.sleep.logged) {
+        sleepBadge.textContent = 'Logged ✓';
+        sleepBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/25 text-emerald-200 border border-emerald-400/40';
+      } else {
+        sleepBadge.textContent = 'Not logged';
+        sleepBadge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300';
+      }
+
+      document.querySelectorAll('.sleep-q-btn').forEach(btn => {
+        const q = Number(btn.dataset.q);
+        btn.className = q === state.sleep.quality
+          ? 'sleep-q-btn py-2 rounded-xl text-xs font-bold bg-indigo-500/35 border border-indigo-300/70 text-white cursor-pointer'
+          : 'sleep-q-btn py-2 rounded-xl text-xs font-semibold bg-slate-950/60 border border-slate-700 text-slate-300 hover:border-indigo-400 cursor-pointer';
+      });
+
+      document.getElementById('water-count-badge').textContent = `${state.water} / 8`;
+      const wg = document.getElementById('water-glasses');
+      wg.innerHTML = Array.from({ length: 8 }).map((_, i) => {
+        const filled = i < state.water;
+        return `
+          <button data-water="${i + 1}" class="water-drop h-12 rounded-xl border flex flex-col items-center justify-center cursor-pointer ${
+            filled
+              ? 'bg-gradient-to-b from-cyan-400/35 to-blue-500/35 border-cyan-300/70 text-cyan-100'
+              : 'bg-slate-950/60 border-slate-700 text-slate-500 hover:border-cyan-400/50'
+          }">
+            <i data-lucide="droplet" class="w-4 h-4 ${filled ? 'fill-cyan-300 text-cyan-200' : ''}"></i>
+            <span class="text-[9px] mt-0.5 font-bold">${i + 1}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        const active = btn.dataset.mood === state.mood;
+        btn.className = active
+          ? 'mood-btn py-2 px-1 rounded-xl text-[11px] font-bold bg-gradient-to-b from-pink-500/30 to-purple-500/30 border border-pink-300/70 text-white cursor-pointer flex flex-col items-center gap-1'
+          : 'mood-btn py-2 px-1 rounded-xl text-[11px] font-medium bg-slate-950/60 border border-slate-700 text-slate-300 cursor-pointer flex flex-col items-center gap-1 hover:border-slate-500';
+      });
+      document.getElementById('energy-slider').value = state.energy;
+      document.getElementById('energy-value-display').textContent = `${state.energy} / 10`;
+
+      const loggedMeals = state.meals.filter(m => m.status === 'ontime').length;
+      document.getElementById('meals-count-badge').textContent = `${loggedMeals} / ${state.meals.length} logged`;
+
+      const mealsGrid = document.getElementById('meals-grid');
+      mealsGrid.innerHTML = state.meals.map(m => {
+        const isDone = m.status === 'ontime';
+        const isSkipped = m.status === 'skipped';
+        return `
+          <div class="p-3.5 rounded-xl border transition ${
+            isDone
+              ? 'bg-emerald-500/15 border-emerald-400/45'
+              : isSkipped
+              ? 'bg-rose-500/15 border-rose-400/35'
+              : 'bg-slate-950/55 border-slate-700/70'
+          }">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <div class="text-sm font-bold text-white">${m.name}</div>
+                <div class="text-[11px] text-slate-300/80">Target: ${m.target}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button data-meal-done="${m.id}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                  isDone
+                    ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                    : 'bg-slate-800 text-emerald-300 border-emerald-400/40 hover:bg-emerald-500/20'
+                }">Ate</button>
+                <button data-meal-healthy="${m.id}" class="px-2 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                  m.healthy
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-amber-400/50'
+                }" title="Healthy Bonus +10 XP">🥗</button>
+                <button data-meal-skip="${m.id}" class="px-2 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                  isSkipped
+                    ? 'bg-rose-500 text-white border-rose-400'
+                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-rose-300'
+                }" title="Mark skipped">Skip</button>
+              </div>
+            </div>
+            <input data-meal-note="${m.id}" type="text" value="${escapeHtml(m.note || '')}" placeholder="What did Mahesh eat?" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-slate-700/70 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-400" />
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const comp = getTodayCompletion();
+      const historyCount = Object.keys(state.history).length;
+      document.getElementById('dashboard-demo-banner').classList.toggle('hidden', state.demoMode || historyCount >= 4);
+
+      document.getElementById('kpi-score').textContent = `${comp.pct}%`;
+      document.getElementById('kpi-score-sub').textContent = comp.pct >= 70 ? 'Streak protected 🔥' : 'Aim for 70%+';
+      document.getElementById('kpi-sleep').textContent = state.sleep.logged ? `${state.sleep.duration}h` : '—';
+      document.getElementById('kpi-sleep-sub').textContent = state.sleep.logged ? `Quality: ${state.sleep.quality}/5` : 'Log sleep in Tracker';
+      document.getElementById('kpi-water').textContent = `${state.water} / 8`;
+      document.getElementById('kpi-water-sub').textContent = state.water >= 8 ? 'Goal hit! (+15 XP)' : `${8 - state.water} glasses left`;
+      document.getElementById('kpi-streak').textContent = `${state.streak} days`;
+      document.getElementById('kpi-streak-sub').textContent = `Best: ${state.bestStreak} days`;
+
+      const labels = [];
+      const sleepSeries = [];
+      const scoreSeries = [];
+      const now = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        labels.push(i === 0 ? 'Today' : d.toLocaleDateString('en-IN', { weekday: 'short' }));
+        if (i === 0) {
+          sleepSeries.push(state.sleep.logged ? state.sleep.duration : 0);
+          scoreSeries.push(comp.pct);
+        } else {
+          const entry = state.history[key];
+          sleepSeries.push(entry ? entry.sleep : 0);
+          scoreSeries.push(entry ? entry.score : 0);
+        }
+      }
+
+      if (charts.sleep) charts.sleep.destroy();
+      if (charts.score) charts.score.destroy();
+      if (charts.category) charts.category.destroy();
+
+      if (typeof Chart !== 'undefined') {
+        const sleepCtx = document.getElementById('sleepChart').getContext('2d');
+        charts.sleep = new Chart(sleepCtx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Sleep (hrs)',
+                data: sleepSeries,
+                borderColor: '#A78BFA',
+                backgroundColor: 'rgba(167, 139, 250, 0.22)',
+                fill: true,
+                tension: 0.38,
+                pointRadius: 4,
+                pointBackgroundColor: '#F472B6'
+              },
+              {
+                label: 'Target (7.5h)',
+                data: labels.map(() => 7.5),
+                borderColor: 'rgba(52, 211, 153, 0.7)',
+                borderDash: [5, 5],
+                pointRadius: 0,
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#CBD5E1', font: { size: 11 } } } },
+            scales: {
+              y: { min: 0, max: 10, grid: { color: 'rgba(148,163,184,0.18)' }, ticks: { color: '#CBD5E1' } },
+              x: { grid: { display: false }, ticks: { color: '#CBD5E1' } }
+            }
+          }
+        });
+
+        const scoreCtx = document.getElementById('scoreChart').getContext('2d');
+        charts.score = new Chart(scoreCtx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Daily Score (%)',
+              data: scoreSeries,
+              backgroundColor: scoreSeries.map(v => v >= 90 ? '#FBBF24' : v >= 70 ? '#34D399' : '#EC4899'),
+              borderRadius: 9
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { min: 0, max: 100, grid: { color: 'rgba(148,163,184,0.18)' }, ticks: { color: '#CBD5E1' } },
+              x: { grid: { display: false }, ticks: { color: '#CBD5E1' } }
+            }
+          }
+        });
+
+        const cats = ['Sleep', 'Meals', 'Work', 'Health', 'Chill'];
+        const doneByCat = cats.map(c => state.missions.filter(m => m.category === c && m.done).reduce((a, b) => a + b.xp, 0));
+        const hasAny = doneByCat.some(v => v > 0);
+        const catCtx = document.getElementById('categoryChart').getContext('2d');
+        charts.category = new Chart(catCtx, {
+          type: 'doughnut',
+          data: {
+            labels: hasAny ? cats : ['Not started yet'],
+            datasets: [{
+              data: hasAny ? doneByCat : [1],
+              backgroundColor: hasAny ? cats.map(c => CAT_STYLES[c].color) : ['#1E293B'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: { legend: { position: 'bottom', labels: { color: '#CBD5E1', font: { size: 11 }, boxWidth: 12 } } }
+          }
+        });
+      }
+
+      const hm = document.getElementById('heatmap-grid');
+      const cells = [];
+      for (let i = 27; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        const lbl = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+        const score = i === 0 ? comp.pct : (state.history[key]?.score || 0);
+        let bg = 'bg-slate-800/80 border-slate-700/60 text-slate-400';
+        if (score >= 90) bg = 'bg-gradient-to-br from-amber-400 to-emerald-400 border-amber-200 text-slate-950';
+        else if (score >= 70) bg = 'bg-emerald-500 border-emerald-300 text-slate-950';
+        else if (score >= 35) bg = 'bg-purple-600 border-purple-400 text-white';
+        else if (score > 0) bg = 'bg-pink-700/70 border-pink-500 text-pink-100';
+        cells.push(`
+          <button data-hm-info="${lbl}: ${score}% completion" class="h-10 rounded-lg border ${bg} text-[10px] font-bold flex items-center justify-center transition hover:scale-105 cursor-pointer">
+            ${d.getDate()}
+          </button>
+        `);
+      }
+      hm.innerHTML = cells.join('');
+    }
+
+    function renderRewards() {
+      document.getElementById('reward-freeze-count').textContent = `${state.freezes} Freeze Token${state.freezes === 1 ? '' : 's'}`;
+      document.getElementById('shop-coins-badge').textContent = `${state.coins} Coins`;
+
+      const { current } = getLevelInfo(state.xp);
+      document.getElementById('level-roadmap').innerHTML = LEVELS.map(l => `
+        <span class="text-[10px] font-bold px-2 py-1 rounded-lg border ${
+          l.level <= current.level
+            ? 'bg-gradient-to-r from-fuchsia-500/35 to-indigo-500/35 text-white border-fuchsia-300/60'
+            : 'bg-slate-900/60 text-slate-400 border-slate-700/60'
+        }">L${l.level} ${l.name}</span>
+      `).join('');
+
+      const tiers = ['Daily', 'Weekly', 'Milestone'];
+      const grid = document.getElementById('rewards-grid');
+      grid.innerHTML = tiers.map(tier => {
+        const items = state.rewards.filter(r => r.tier === tier);
+        if (items.length === 0) return '';
+        return `
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-200 mb-2.5">${tier} Rewards</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${items.map(r => {
+                const canAfford = state.coins >= r.cost;
+                return `
+                  <div class="p-3.5 rounded-xl bg-slate-950/60 border ${canAfford ? 'border-emerald-400/50 glow-emerald' : 'border-slate-700/70'} flex flex-col justify-between gap-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="flex items-center gap-2.5">
+                        <span class="text-2xl">${escapeHtml(r.icon)}</span>
+                        <div>
+                          <div class="text-sm font-bold text-white leading-snug">${escapeHtml(r.title)}</div>
+                          <div class="text-xs font-bold text-amber-300 mt-0.5">${r.cost} coins</div>
+                        </div>
+                      </div>
+                      <button data-del-reward="${r.id}" class="text-slate-500 hover:text-rose-400 cursor-pointer" title="Delete reward">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                    <button data-redeem="${r.id}" class="w-full py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      canAfford
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white'
+                        : 'bg-slate-800/80 text-slate-400 border border-slate-700'
+                    }">
+                      ${canAfford ? 'Claim Reward' : `Need ${r.cost - state.coins} more coins`}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const redeemedEl = document.getElementById('redeemed-list');
+      if (state.redeemed.length === 0) {
+        redeemedEl.innerHTML = `<div class="text-xs text-slate-300 py-2">No rewards claimed yet. Stack coins from daily missions to unlock your first treat!</div>`;
+      } else {
+        redeemedEl.innerHTML = state.redeemed.map(item => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-700/60">
+            <div class="flex items-center gap-2.5">
+              <span class="text-lg">${escapeHtml(item.icon)}</span>
+              <div>
+                <div class="text-xs font-bold text-white">${escapeHtml(item.title)}</div>
+                <div class="text-[10px] text-slate-400">${escapeHtml(item.date)}</div>
+              </div>
+            </div>
+            <span class="text-xs font-bold text-pink-300">-${item.cost} coins</span>
+          </div>
+        `).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderRoleUI();
+      renderHeader();
+      if (activeTab === 'planner') renderPlanner();
+      if (activeTab === 'tracker') renderTracker();
+      if (activeTab === 'dashboard') renderDashboard();
+      if (activeTab === 'rewards') renderRewards();
+      lucide.createIcons();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ['planner', 'tracker', 'dashboard', 'rewards'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('nav-active', isActive);
+        btn.classList.toggle('bg-slate-900/55', !isActive);
+      });
+      document.querySelectorAll('.tab-btn-mobile').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = isActive
+          ? 'tab-btn-mobile py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-bold text-white bg-gradient-to-r from-indigo-500 to-pink-500 cursor-pointer'
+          : 'tab-btn-mobile py-1.5 rounded-xl flex flex-col items-center gap-1 text-[10px] font-semibold text-slate-400 cursor-pointer';
+      });
+      renderAll();
+    }
+
+    function toggleDemoMode() {
+      if (!state.demoMode) {
+        realStateBackup = JSON.parse(JSON.stringify(state));
+        state = createDemoState();
+        showToast('Previewing Demo Week with vibrant stats!', 'amber');
+      } else {
+        state = realStateBackup || loadState();
+        state.demoMode = false;
+        showToast('Returned to your live planner data.', 'indigo');
+      }
+      renderAll();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fallbackCopy(text, msg = 'Copied!') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(msg, 'emerald'); } catch (e) {}
+      ta.remove();
+    }
+
+    // Event Delegation
+    document.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('[data-tab]');
+      if (tabBtn) { switchTab(tabBtn.dataset.tab); return; }
+
+      const catBtn = e.target.closest('[data-cat]');
+      if (catBtn) { activeCategory = catBtn.dataset.cat; renderPlanner(); return; }
+
+      const quickAdd = e.target.closest('[data-quick-add]');
+      if (quickAdd) {
+        const [title, time, category, xp] = quickAdd.dataset.quickAdd.split('|');
+        state.missions.push({ id: 'm_' + Date.now(), time, title, category, xp: Number(xp), done: false });
+        syncTodayHistory();
+        renderAll();
+        showToast(`Assigned to Mahesh: ${title}`, 'pink');
+        return;
+      }
+
+      const mToggle = e.target.closest('[data-toggle-mission]');
+      if (mToggle) {
+        const m = state.missions.find(x => x.id === mToggle.dataset.toggleMission);
+        if (!m) return;
+        m.done = !m.done;
+        if (m.done) {
+          awardPoints(m.xp, m.xp, m.title.slice(0, 18));
+          burstConfetti(0.55);
+        } else {
+          state.xp = Math.max(0, state.xp - m.xp);
+          state.coins = Math.max(0, state.coins - m.xp);
+        }
+        syncTodayHistory();
+        renderAll();
+        return;
+      }
+
+      const mDel = e.target.closest('[data-del-mission]');
+      if (mDel) {
+        state.missions = state.missions.filter(x => x.id !== mDel.dataset.delMission);
+        syncTodayHistory();
+        renderAll();
+        showToast('Mission removed', 'indigo');
+        return;
+      }
+
+      const sq = e.target.closest('[data-q]');
+      if (sq) { state.sleep.quality = Number(sq.dataset.q); saveState(); renderTracker(); return; }
+
+      const wb = e.target.closest('[data-water]');
+      if (wb) {
+        const target = Number(wb.dataset.water);
+        const prev = state.water;
+        state.water = target === prev ? target - 1 : target;
+        if (state.water === 8 && !state.waterBonusClaimed) {
+          state.waterBonusClaimed = true;
+          awardPoints(15, 15, 'Hydration Goal!');
+          burstConfetti(0.65);
+        }
+        syncTodayHistory();
+        renderAll();
+        return;
+      }
+
+      const mb = e.target.closest('[data-mood]');
+      if (mb) { state.mood = mb.dataset.mood; saveState(); renderTracker(); return; }
+
+      const md = e.target.closest('[data-meal-done]');
+      if (md) {
+        const meal = state.meals.find(x => x.id === md.dataset.mealDone);
+        if (!meal) return;
+        const wasDone = meal.status === 'ontime';
+        meal.status = wasDone ? 'pending' : 'ontime';
+        if (!wasDone) awardPoints(15, 15, `${meal.name} logged!`);
+        else { state.xp = Math.max(0, state.xp - 15); state.coins = Math.max(0, state.coins - 15); }
+        syncTodayHistory();
+        renderAll();
+        return;
+      }
+
+      const mh = e.target.closest('[data-meal-healthy]');
+      if (mh) {
+        const meal = state.meals.find(x => x.id === mh.dataset.mealHealthy);
+        if (!meal) return;
+        meal.healthy = !meal.healthy;
+        if (meal.healthy) awardPoints(10, 10, 'Healthy Bonus!');
+        else { state.xp = Math.max(0, state.xp - 10); state.coins = Math.max(0, state.coins - 10); }
+        saveState();
+        renderAll();
+        return;
+      }
+
+      const ms = e.target.closest('[data-meal-skip]');
+      if (ms) {
+        const meal = state.meals.find(x => x.id === ms.dataset.mealSkip);
+        if (!meal) return;
+        if (meal.status === 'ontime') {
+          state.xp = Math.max(0, state.xp - 15);
+          state.coins = Math.max(0, state.coins - 15);
+        }
+        meal.status = meal.status === 'skipped' ? 'pending' : 'skipped';
+        syncTodayHistory();
+        renderAll();
+        return;
+      }
+
+      const hm = e.target.closest('[data-hm-info]');
+      if (hm) { document.getElementById('heatmap-caption').textContent = hm.dataset.hmInfo; return; }
+
+      const red = e.target.closest('[data-redeem]');
+      if (red) {
+        const r = state.rewards.find(x => x.id === red.dataset.redeem);
+        if (!r) return;
+        if (state.coins < r.cost) { showToast(`Need ${r.cost - state.coins} more coins to claim this!`, 'rose'); return; }
+        state.coins -= r.cost;
+        state.redeemed.unshift({
+          title: r.title,
+          icon: r.icon,
+          cost: r.cost,
+          date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+        });
+        burstConfetti(1.0);
+        showToast(`Claimed: ${r.icon} ${r.title}!`, 'amber');
+        saveState();
+        renderAll();
+        return;
+      }
+
+      const rd = e.target.closest('[data-del-reward]');
+      if (rd) {
+        state.rewards = state.rewards.filter(x => x.id !== rd.dataset.delReward);
+        saveState();
+        renderRewards();
+        return;
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'sleep-bedtime' || e.target.id === 'sleep-waketime') {
+        state.sleep.bedtime = document.getElementById('sleep-bedtime').value;
+        state.sleep.waketime = document.getElementById('sleep-waketime').value;
+        state.sleep.duration = calcSleepDuration(state.sleep.bedtime, state.sleep.waketime);
+        document.getElementById('sleep-duration-display').textContent = `${state.sleep.duration} hrs`;
+      }
+      if (e.target.id === 'energy-slider') {
+        state.energy = Number(e.target.value);
+        document.getElementById('energy-value-display').textContent = `${state.energy} / 10`;
+        saveState();
+      }
+      if (e.target.dataset.mealNote) {
+        const meal = state.meals.find(x => x.id === e.target.dataset.mealNote);
+        if (meal) { meal.note = e.target.value; saveState(); }
+      }
+    });
+
+    // Role Switcher
+    document.getElementById('role-mahesh-btn').addEventListener('click', () => {
+      activeRole = 'mahesh';
+      renderRoleUI();
+    });
+    document.getElementById('role-aditi-btn').addEventListener('click', () => {
+      activeRole = 'aditi';
+      renderRoleUI();
+      showToast('Aditi Coach Mode: Plan & track Mahesh’s day!', 'pink');
+    });
+
+    document.getElementById('save-coach-note-btn').addEventListener('click', () => {
+      state.coachNote = document.getElementById('coach-note-input').value.trim();
+      saveState();
+      showToast(state.coachNote ? 'Note saved for Mahesh!' : 'Note cleared.', 'pink');
+      renderRoleUI();
+    });
+
+    document.getElementById('save-sleep-btn').addEventListener('click', () => {
+      state.sleep.duration = calcSleepDuration(state.sleep.bedtime, state.sleep.waketime);
+      if (!state.sleep.logged) {
+        state.sleep.logged = true;
+        awardPoints(25, 25, 'Sleep logged!');
+        burstConfetti(0.6);
+      } else {
+        showToast(`Sleep updated: ${state.sleep.duration} hrs`, 'indigo');
+      }
+      syncTodayHistory();
+      renderAll();
+    });
+
+    document.getElementById('buy-freeze-btn').addEventListener('click', () => {
+      if (state.coins < 100) { showToast(`Need ${100 - state.coins} more coins for a Freeze Token`, 'rose'); return; }
+      state.coins -= 100;
+      state.freezes += 1;
+      showToast('Added +1 Streak Freeze Token!', 'cyan');
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('toggle-demo-btn').addEventListener('click', toggleDemoMode);
+    document.getElementById('banner-demo-btn').addEventListener('click', toggleDemoMode);
+
+    // Modals
+    const mModal = document.getElementById('mission-modal');
+    const rModal = document.getElementById('reward-modal');
+    const sModal = document.getElementById('settings-modal');
+    const syncModal = document.getElementById('sync-modal');
+
+    document.getElementById('open-add-mission-btn').addEventListener('click', () => mModal.classList.remove('hidden'));
+    document.getElementById('close-mission-modal').addEventListener('click', () => mModal.classList.add('hidden'));
+    document.getElementById('open-add-reward-btn').addEventListener('click', () => rModal.classList.remove('hidden'));
+    document.getElementById('close-reward-modal').addEventListener('click', () => rModal.classList.add('hidden'));
+    document.getElementById('open-settings-btn').addEventListener('click', () => sModal.classList.remove('hidden'));
+    document.getElementById('close-settings-modal').addEventListener('click', () => sModal.classList.add('hidden'));
+    document.getElementById('open-sync-btn').addEventListener('click', () => {
+      document.getElementById('sb-url').value = sbConfig.url || '';
+      document.getElementById('sb-key').value = sbConfig.key || '';
+      document.getElementById('sb-room').value = sbConfig.room || 'mahesh-os-2026';
+      updateSyncUI(sbConfig.connected ? 'synced' : 'local');
+      syncModal.classList.remove('hidden');
+    });
+    document.getElementById('close-sync-modal').addEventListener('click', () => syncModal.classList.add('hidden'));
+
+    // Supabase Modal Actions
+    document.getElementById('sb-connect-btn').addEventListener('click', () => {
+      sbConfig.url = document.getElementById('sb-url').value.trim();
+      sbConfig.key = document.getElementById('sb-key').value.trim();
+      sbConfig.room = document.getElementById('sb-room').value.trim() || 'mahesh-os-2026';
+      saveSbConfig();
+      pushToSupabase(false);
+    });
+    document.getElementById('sb-pull-btn').addEventListener('click', () => {
+      sbConfig.url = document.getElementById('sb-url').value.trim();
+      sbConfig.key = document.getElementById('sb-key').value.trim();
+      sbConfig.room = document.getElementById('sb-room').value.trim() || 'mahesh-os-2026';
+      saveSbConfig();
+      pullFromSupabase();
+    });
+    document.getElementById('sb-disconnect-btn').addEventListener('click', () => {
+      sbConfig.connected = false;
+      sbConfig.lastSync = '';
+      saveSbConfig();
+      updateSyncUI('local');
+      showToast('Disconnected from Supabase. Using local storage.', 'indigo');
+    });
+    document.getElementById('copy-sql-btn').addEventListener('click', () => {
+      const sql = document.getElementById('sql-snippet').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(sql).then(() => showToast('SQL setup copied!', 'emerald')).catch(() => fallbackCopy(sql, 'SQL setup copied!'));
+      } else fallbackCopy(sql, 'SQL setup copied!');
+    });
+
+    // Forms
+    document.getElementById('add-mission-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('m-title').value.trim();
+      const time = document.getElementById('m-time').value;
+      const category = document.getElementById('m-cat').value;
+      const xp = Number(document.getElementById('m-xp').value) || 20;
+      if (!title) return;
+      state.missions.push({ id: 'm_' + Date.now(), time, title, category, xp, done: false });
+      document.getElementById('m-title').value = '';
+      mModal.classList.add('hidden');
+      syncTodayHistory();
+      renderAll();
+      showToast('New mission added!', 'indigo');
+    });
+
+    document.getElementById('add-reward-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('r-title').value.trim();
+      const tier = document.getElementById('r-tier').value;
+      const cost = Number(document.getElementById('r-cost').value) || 80;
+      const icon = document.getElementById('r-icon').value.trim() || '🎁';
+      if (!title) return;
+      state.rewards.push({ id: 'r_' + Date.now(), title, tier, cost, icon });
+      document.getElementById('r-title').value = '';
+      rModal.classList.add('hidden');
+      saveState();
+      renderRewards();
+      showToast('Custom reward added!', 'emerald');
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const json = JSON.stringify(state, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(json).then(() => showToast('Backup JSON copied to clipboard!', 'emerald'))
+          .catch(() => fallbackCopy(json, 'Backup JSON copied!'));
+      } else fallbackCopy(json, 'Backup JSON copied!');
+    });
+
+    document.getElementById('reset-all-btn').addEventListener('click', () => {
+      state = createFreshState();
+      realStateBackup = null;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      sModal.classList.add('hidden');
+      renderAll();
+      showToast('All data reset to a clean start.', 'rose');
+    });
+
+    // Init
+    renderAll();
+  </script>
+</body>
+</html>
